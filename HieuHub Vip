@@ -1,0 +1,224 @@
+-- HieuVip Hub | Aim Assist + Menu (cho game của mày)
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local lp = Players.LocalPlayer
+local cam = workspace.CurrentCamera
+
+-- Điền UserId của mày vào đây, vd: [123456789] = true
+local ADMINS = {
+	-- [123456789] = true,
+}
+if not ADMINS[lp.UserId] then return end
+
+local MAX_RADIUS = 500
+local radius = 150
+local aimEnabled = false
+local aiming = false
+local AIM_KEY = Enum.KeyCode.Q
+local MENU_KEY = Enum.KeyCode.RightShift
+
+local ACCENT = Color3.fromRGB(255, 80, 80)
+local BG = Color3.fromRGB(24, 24, 28)
+local OFF = Color3.fromRGB(70, 70, 78)
+
+local function tween(obj, props, t)
+	TweenService:Create(obj, TweenInfo.new(t or 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+end
+
+local function round(obj, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = obj
+end
+
+-- GUI gốc
+local gui = Instance.new("ScreenGui")
+gui.Name = "HieuVipHub"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = lp:WaitForChild("PlayerGui")
+
+-- Vòng aim
+local circle = Instance.new("Frame")
+circle.AnchorPoint = Vector2.new(0.5, 0.5)
+circle.Position = UDim2.fromScale(0.5, 0.5)
+circle.BackgroundTransparency = 1
+circle.Visible = false
+circle.Parent = gui
+round(circle, 1000)
+local cStroke = Instance.new("UIStroke", circle)
+cStroke.Color = ACCENT
+cStroke.Thickness = 2
+
+-- Nút mở menu
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.fromOffset(46, 46)
+toggleBtn.Position = UDim2.new(0, 10, 0.4, 0)
+toggleBtn.BackgroundColor3 = BG
+toggleBtn.Text = "HV"
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 16
+toggleBtn.TextColor3 = ACCENT
+toggleBtn.AutoButtonColor = false
+toggleBtn.Parent = gui
+round(toggleBtn, 23)
+local tbStroke = Instance.new("UIStroke", toggleBtn)
+tbStroke.Color = ACCENT
+tbStroke.Thickness = 2
+
+-- Bảng menu
+local panel = Instance.new("Frame")
+panel.Size = UDim2.fromOffset(240, 170)
+panel.Position = UDim2.new(0, -260, 0.4, 0) -- ẩn ngoài màn hình
+panel.BackgroundColor3 = BG
+panel.Parent = gui
+round(panel, 12)
+local pStroke = Instance.new("UIStroke", panel)
+pStroke.Color = ACCENT
+pStroke.Thickness = 1.5
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -20, 0, 36)
+title.Position = UDim2.fromOffset(12, 6)
+title.BackgroundTransparency = 1
+title.Text = "HieuVip Hub"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.TextColor3 = Color3.new(1, 1, 1)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = panel
+
+-- Hàng 1: công tắc Aim
+local aimLabel = Instance.new("TextLabel")
+aimLabel.Size = UDim2.fromOffset(120, 30)
+aimLabel.Position = UDim2.fromOffset(12, 52)
+aimLabel.BackgroundTransparency = 1
+aimLabel.Text = "Aim Assist"
+aimLabel.Font = Enum.Font.Gotham
+aimLabel.TextSize = 15
+aimLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+aimLabel.TextXAlignment = Enum.TextXAlignment.Left
+aimLabel.Parent = panel
+
+local switch = Instance.new("TextButton")
+switch.Size = UDim2.fromOffset(50, 26)
+switch.Position = UDim2.fromOffset(178, 54)
+switch.BackgroundColor3 = OFF
+switch.Text = ""
+switch.AutoButtonColor = false
+switch.Parent = panel
+round(switch, 13)
+
+local knob = Instance.new("Frame")
+knob.Size = UDim2.fromOffset(20, 20)
+knob.Position = UDim2.fromOffset(3, 3)
+knob.BackgroundColor3 = Color3.new(1, 1, 1)
+knob.Parent = switch
+round(knob, 10)
+
+-- Hàng 2: bán kính
+local rLabel = Instance.new("TextLabel")
+rLabel.Size = UDim2.fromOffset(120, 30)
+rLabel.Position = UDim2.fromOffset(12, 94)
+rLabel.BackgroundTransparency = 1
+rLabel.Text = "Bán kính (1-500)"
+rLabel.Font = Enum.Font.Gotham
+rLabel.TextSize = 13
+rLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+rLabel.TextXAlignment = Enum.TextXAlignment.Left
+rLabel.Parent = panel
+
+local box = Instance.new("TextBox")
+box.Size = UDim2.fromOffset(70, 28)
+box.Position = UDim2.fromOffset(158, 95)
+box.BackgroundColor3 = Color3.fromRGB(40, 40, 46)
+box.TextColor3 = Color3.new(1, 1, 1)
+box.Font = Enum.Font.GothamMedium
+box.TextSize = 14
+box.ClearTextOnFocus = false
+box.Parent = panel
+round(box, 8)
+
+local hint = Instance.new("TextLabel")
+hint.Size = UDim2.new(1, -24, 0, 24)
+hint.Position = UDim2.fromOffset(12, 136)
+hint.BackgroundTransparency = 1
+hint.Text = "Giữ Q để aim  •  RightShift: ẩn/hiện"
+hint.Font = Enum.Font.Gotham
+hint.TextSize = 11
+hint.TextColor3 = Color3.fromRGB(140, 140, 150)
+hint.TextXAlignment = Enum.TextXAlignment.Left
+hint.Parent = panel
+
+-- Logic
+local function setRadius(v)
+	radius = math.clamp(math.floor(v), 1, MAX_RADIUS)
+	circle.Size = UDim2.fromOffset(radius * 2, radius * 2)
+	box.Text = tostring(radius)
+end
+setRadius(radius)
+box.FocusLost:Connect(function()
+	setRadius(tonumber(box.Text) or radius)
+end)
+
+local function setAim(on)
+	aimEnabled = on
+	circle.Visible = on
+	tween(switch, { BackgroundColor3 = on and ACCENT or OFF })
+	tween(knob, { Position = on and UDim2.fromOffset(27, 3) or UDim2.fromOffset(3, 3) })
+end
+switch.MouseButton1Click:Connect(function()
+	setAim(not aimEnabled)
+end)
+
+local menuOpen = false
+local function setMenu(open)
+	menuOpen = open
+	tween(panel, { Position = open and UDim2.new(0, 66, 0.4, 0) or UDim2.new(0, -260, 0.4, 0) }, 0.25)
+	tween(toggleBtn, { BackgroundColor3 = open and ACCENT or BG, TextColor3 = open and Color3.new(1, 1, 1) or ACCENT })
+end
+toggleBtn.MouseButton1Click:Connect(function()
+	setMenu(not menuOpen)
+end)
+
+-- Tìm mục tiêu gần tâm màn hình nhất trong vòng
+local function getTarget()
+	local center = cam.ViewportSize / 2
+	local best, bestDist = nil, radius
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= lp and plr.Character then
+			local head = plr.Character:FindFirstChild("Head")
+			local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+			if head and hum and hum.Health > 0 then
+				local pos, onScreen = cam:WorldToViewportPoint(head.Position)
+				if onScreen then
+					local d = (Vector2.new(pos.X, pos.Y) - center).Magnitude
+					if d <= bestDist then
+						best, bestDist = head, d
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+UIS.InputBegan:Connect(function(i, gp)
+	if gp then return end
+	if i.KeyCode == AIM_KEY then aiming = true end
+	if i.KeyCode == MENU_KEY then setMenu(not menuOpen) end
+end)
+UIS.InputEnded:Connect(function(i)
+	if i.KeyCode == AIM_KEY then aiming = false end
+end)
+
+RunService.RenderStepped:Connect(function()
+	if not (aimEnabled and aiming) then return end
+	local t = getTarget()
+	if t then
+		cam.CFrame = CFrame.new(cam.CFrame.Position, t.Position)
+	end
+end)
